@@ -1,9 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { canSubmitMultiplayerAnswer, hasFinalTie, scoreMultiplayerRound } from "./multiplayer";
+import { heroes } from "@/data/heroes";
+import { questionsForLevel } from "@/data/questions";
+import { canSubmitMultiplayerAnswer, getMultiplayerWinner, hasFinalTie, scoreMultiplayerRound } from "./multiplayer";
 
 const answer = (playerId: string, time: number | null, order: number | null, isCorrect: boolean) => ({ playerId, responseTimeMs: time, submissionOrder: order, isCorrect });
 
 describe("local multiplayer scoring", () => {
+  it("provides 20 unique questions for every selected level", () => {
+    for (let level = 1; level <= 10; level += 1) {
+      const questions = questionsForLevel(level);
+      expect(questions.length).toBeGreaterThanOrEqual(20);
+      expect(new Set(questions.map((question) => question.id)).size).toBe(questions.length);
+    }
+  });
+
+  it("keeps a scalable catalog with locked and unlocked heroes", () => {
+    expect(heroes.length).toBeGreaterThanOrEqual(16);
+    expect(heroes.some((hero) => hero.unlockLevel === 1)).toBe(true);
+    expect(heroes.some((hero) => hero.unlockLevel > 1)).toBe(true);
+  });
+
   it("awards 10, 8, 6, and 4 by response time", () => {
     const result = scoreMultiplayerRound([
       answer("p4", 3000, 4, true),
@@ -52,5 +68,10 @@ describe("local multiplayer scoring", () => {
     expect(canSubmitMultiplayerAnswer({ active: true, time: 10, roundResolved: false, alreadySubmitted: true })).toBe(false);
     expect(canSubmitMultiplayerAnswer({ active: true, time: 0, roundResolved: false, alreadySubmitted: false })).toBe(false);
     expect(canSubmitMultiplayerAnswer({ active: true, time: 10, roundResolved: true, alreadySubmitted: false })).toBe(false);
+  });
+
+  it("selects only the player with the highest total as winner", () => {
+    expect(getMultiplayerWinner([{ playerId: "p1", score: 22 }, { playerId: "p2", score: 20 }])?.playerId).toBe("p1");
+    expect(getMultiplayerWinner([{ playerId: "p1", score: 100 }, { playerId: "p2", score: 100 }])).toBeUndefined();
   });
 });

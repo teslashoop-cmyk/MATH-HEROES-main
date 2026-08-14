@@ -61,7 +61,19 @@ function validateMultiplayerMatch(input: MultiplayerMatchInput) {
   if (input.answers.some((answer) => !playerIds.has(answer.playerId) || !levelQuestionIds.has(answer.questionId))) throw new Error("INVALID_MATCH_ANSWER");
   const answerKeys = input.answers.map((answer) => `${answer.playerId}:${answer.questionId}`);
   if (new Set(answerKeys).size !== answerKeys.length) throw new Error("DUPLICATE_MATCH_ANSWER");
-  if (new Set(input.answers.map((answer) => answer.questionId)).size !== 20) throw new Error("INVALID_MATCH_QUESTIONS");
+
+  const questionIds = new Set(input.answers.map((answer) => answer.questionId));
+  if (questionIds.size !== 20 || input.answers.length !== input.players.length * 20) throw new Error("INVALID_MATCH_QUESTIONS");
+
+  for (const questionId of questionIds) {
+    const round = input.answers.filter((answer) => answer.questionId === questionId);
+    if (round.length !== input.players.length || new Set(round.map((answer) => answer.playerId)).size !== input.players.length) throw new Error("INCOMPLETE_MATCH_ROUND");
+    const submitted = round.filter((answer) => answer.answer !== null);
+    if (submitted.some((answer) => answer.responseTimeMs === null || answer.submissionOrder === null)) throw new Error("INVALID_MATCH_ANSWER");
+    if (round.filter((answer) => answer.answer === null).some((answer) => answer.responseTimeMs !== null || answer.submissionOrder !== null)) throw new Error("INVALID_MATCH_ANSWER");
+    const submissionOrders = submitted.map((answer) => answer.submissionOrder);
+    if (new Set(submissionOrders).size !== submissionOrders.length) throw new Error("INVALID_MATCH_ORDER");
+  }
 }
 
 function pointsForAnswer(input: MultiplayerMatchInput, answer: MultiplayerMatchInput["answers"][number]) {

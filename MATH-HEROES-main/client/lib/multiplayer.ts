@@ -21,6 +21,12 @@ export function hasFinalTie(scores: number[]) {
   return scores.length > 1 && scores[0] === scores[1];
 }
 
+export function getMultiplayerWinner<T extends { score: number }>(players: T[]) {
+  const highestScore = Math.max(...players.map((player) => player.score));
+  const leaders = players.filter((player) => player.score === highestScore);
+  return leaders.length === 1 ? leaders[0] : undefined;
+}
+
 export function canSubmitMultiplayerAnswer(input: { active: boolean; time: number; roundResolved: boolean; alreadySubmitted: boolean }) {
   return input.active && input.time > 0 && !input.roundResolved && !input.alreadySubmitted;
 }

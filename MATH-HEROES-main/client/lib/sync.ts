@@ -34,7 +34,7 @@ export async function syncLocalProgress(snapshot: LocalProgressSnapshot) {
 }
 
 export async function queueMultiplayerMatch(match: Record<string, unknown>) {
-  const payload = { ...match, playerId: getPlayerId() || match.playerId };
+  const payload: Record<string, unknown> = { ...match, playerId: getPlayerId() || match.playerId };
   try {
     if (!getPlayerId()) throw new Error("PLAYER_NOT_READY");
     await apiClient.syncMultiplayerMatch(payload);
@@ -51,15 +51,17 @@ export async function queueMultiplayerMatch(match: Record<string, unknown>) {
 export async function flushSyncQueue() {
   const playerId = getPlayerId();
   if (!playerId) return;
-  const queue = readQueue();
-  if (!queue.length) return;
-  try {
-    for (const action of queue) {
+  const remaining = readQueue();
+  while (remaining.length) {
+    const action = remaining[0];
+    try {
       if (action.type === "player") await apiClient.updatePlayer(playerId, action.payload);
       if (action.type === "multiplayer") await apiClient.syncMultiplayerMatch({ ...action.payload, playerId });
+    } catch {
+      writeQueue(remaining);
+      return;
     }
-    writeQueue([]);
-  } catch {
-    return;
+    remaining.shift();
+    writeQueue(remaining);
   }
 }
