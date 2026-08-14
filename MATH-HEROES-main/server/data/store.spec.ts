@@ -22,6 +22,39 @@ describe("Math Heroes backend store", () => {
     expect(first.score).toBe(360);
   });
 
+  it("recalculates points from canonical answers instead of client correctness", async () => {
+    const store = createMemoryStore();
+    const player = await store.createPlayer({ heroId: 1 });
+    const questions = questionsForLevel(1);
+    const match = {
+      matchId: "tampered-score-match",
+      playerId: player.id,
+      levelId: 1,
+      players: [
+        { id: "p1", name: "Alex", identifier: "P1", heroId: 1 },
+        { id: "p2", name: "Sara", identifier: "P2", heroId: 2 },
+      ],
+      answers: questions.flatMap((question, index) => [
+        { playerId: "p1", questionId: question.id, answer: question.answers.find((answer) => answer !== question.correctAnswer)!, isCorrect: true, responseTimeMs: 800, submissionOrder: index * 2 + 1 },
+        { playerId: "p2", questionId: question.id, answer: question.correctAnswer, isCorrect: false, responseTimeMs: 1200, submissionOrder: index * 2 + 2 },
+      ]),
+    };
+
+    expect((await store.syncMultiplayerMatch(match)).score).toBe(200);
+  });
+
+  it("rejects incomplete multiplayer rounds", async () => {
+    const store = createMemoryStore();
+    const player = await store.createPlayer({ heroId: 1 });
+    await expect(store.syncMultiplayerMatch({
+      matchId: "incomplete-match",
+      playerId: player.id,
+      levelId: 1,
+      players: [{ id: "p1", name: "Alex", identifier: "P1", heroId: 1 }, { id: "p2", name: "Sara", identifier: "P2", heroId: 2 }],
+      answers: questionsForLevel(1).map((question, index) => ({ playerId: "p1", questionId: question.id, answer: question.correctAnswer, isCorrect: true, responseTimeMs: 800, submissionOrder: index + 1 })),
+    })).rejects.toThrow("INVALID_MATCH_QUESTIONS");
+  });
+
   it("rejects duplicate player-question records", async () => {
     const store = createMemoryStore();
     const player = await store.createPlayer({ heroId: 1 });

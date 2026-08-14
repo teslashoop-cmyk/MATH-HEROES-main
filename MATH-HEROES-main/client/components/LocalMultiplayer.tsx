@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Check, Crown, Lock, Timer, Trophy, Users, Zap } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
 import { heroes } from "@/data/heroes";
+import { useI18n } from "@/lib/i18n";
+import { getMultiplayerWinner } from "@/lib/multiplayer";
 
 type Hero = { id: number; name: string; color: string; emoji: string; className: string; tagline: string; unlockLevel: number };
 type Player = { id: string; name: string; identifier: string; heroIndex: number; color: string; score: number; answered: number; correct: number; wrong: number; totalResponseTimeMs: number; fastestCorrectMs: number | null; placements: number[] };
@@ -31,9 +32,9 @@ export function MultiplayerGameView({ current, players, answers, roundResult, ti
 
 export function MultiplayerResultView({ players, onAgain, onHome }: { players: Player[]; onAgain: () => void; onHome: () => void }) {
   const { t } = useI18n();
-  const sorted = [...players].sort((a, b) => a.placements[a.placements.length - 1] - b.placements[b.placements.length - 1]);
-  const isTie = sorted.length > 1 && sorted[0].score === sorted[1].score;
-  const winner = isTie ? undefined : sorted[0];
+  const sorted = [...players].sort((a, b) => b.score - a.score || (a.fastestCorrectMs ?? Infinity) - (b.fastestCorrectMs ?? Infinity) || a.identifier.localeCompare(b.identifier));
+  const winner = getMultiplayerWinner(sorted);
+  const isTie = !winner && sorted.length > 1;
   const fastest = players.filter((player) => player.fastestCorrectMs !== null).sort((a, b) => (a.fastestCorrectMs || Infinity) - (b.fastestCorrectMs || Infinity))[0];
   return <div className="animate-rise mx-auto max-w-4xl"><div className="rounded-[36px] bg-[#6048e8] p-8 text-center text-white shadow-[0_8px_0_#4431b8] sm:p-12"><div className="text-6xl">🏆</div><p className="mt-4 text-xs font-black uppercase tracking-[.25em] text-indigo-200">{isTie ? `🤝 ${t("multi.tie")}` : t("multi.winner")}</p><div className="mt-3 flex items-center justify-center gap-3"><span className="text-4xl">{winner ? heroes[winner.heroIndex]?.emoji : "🤝"}</span><h1 className="font-display text-5xl font-black">{winner?.name || t("multi.tie")}</h1></div><p className="mt-2 font-display text-3xl font-black">{winner?.score || sorted[0]?.score || 0} {t("multi.points")}</p></div><div className="mt-5 overflow-hidden rounded-[28px] bg-white shadow-sm"><div className="border-b border-slate-100 p-5"><h2 className="font-display text-2xl font-black">{t("multi.finalScore")}</h2></div>{sorted.map((player, index) => <div key={player.id} className="grid gap-2 border-b border-slate-100 p-4 sm:grid-cols-[2fr_repeat(4,1fr)] sm:items-center"><div className="flex items-center gap-3"><span className="text-xl">{index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : "4️⃣"}</span><span className="text-2xl">{heroes[player.heroIndex]?.emoji}</span><div><p className="font-black">{player.identifier} {player.name}</p><p className="text-xs font-bold text-slate-400">{player.score} {t("multi.points")}</p></div></div><Metric label={t("multi.questionsAnswered")} value={player.answered} /><Metric label={t("multi.accuracy")} value={`${player.answered ? Math.round(player.correct / player.answered * 100) : 0}%`} /><Metric label={t("multi.average")} value={`${player.answered ? (player.totalResponseTimeMs / player.answered / 1000).toFixed(2) : "0.00"}s`} /><Metric label={t("multi.fastest")} value={player.fastestCorrectMs === null ? "—" : `${(player.fastestCorrectMs / 1000).toFixed(2)}s`} /></div>)}</div>{fastest && <div className="mt-5 flex items-center gap-3 rounded-2xl bg-[#fff0c7] p-4 font-black text-[#9a6413]"><Zap size={20} /> {t("multi.fastest")}: {fastest.name} · {((fastest.fastestCorrectMs || 0) / 1000).toFixed(2)}s</div>}<div className="mt-5 flex flex-col gap-3 sm:flex-row"><button onClick={onAgain} className="flex-1 rounded-2xl bg-[#6048e8] px-5 py-4 font-black text-white">{t("multi.edit")}</button><button onClick={onHome} className="flex-1 rounded-2xl bg-white px-5 py-4 font-black text-slate-500 shadow-sm">{t("nav.home")}</button></div></div>;
 }
